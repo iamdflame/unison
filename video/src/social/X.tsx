@@ -3,6 +3,7 @@ import { AbsoluteFill, Img, staticFile } from "remotion";
 import { C, F } from "../brand";
 import { CHALLENGE, CHALLENGE_RESULT, PHOTO_FINISH } from "../data/chain";
 import waits from "../data/causal-waits.json";
+import gap from "../data/monday-gap-nvda.json";
 import rounds from "../data/mon-rounds.json";
 import { glow } from "../kit/Fx";
 import { Grain } from "../kit/Grain";
@@ -244,6 +245,120 @@ export const XWait = () => {
       </svg>
       <div style={{ position: "absolute", left: 70, bottom: 44, fontFamily: F.text, fontSize: 24, color: C.ink3 }}>
         Every WMON/AUSD auction since the causal cutover, from the public tape. Each then cleared on chain a median {Math.round(waits.clearedAfterSeal.p50)} s after its seal.
+      </div>
+    </Ground>
+  );
+};
+
+/**
+ * A post card: the Monday Gap #1. Where the liquidity in the NVDA pool on Monad lost money over the weekend of
+ * 20 November 2026: not the weekend, but the eleven minutes of Monday's pre-market jump, when the pool sat behind
+ * Chainlink's feed. Every number is from src/data/monday-gap-nvda.json, written by
+ * apps/web/scripts/research/monday-gap.mjs from the chain.
+ */
+export const XGap = () => {
+  const { series, jump, quiet } = gap;
+  const FEED = "oklch(0.66 0.14 266)"; // blued steel at a data-mark step
+  const POOL = "oklch(0.66 0.12 80)"; // champagne at the same step: the pair passes the palette checks on this surface
+  const LOSS = C.sell;
+  const x0 = 800, x1 = 1520, top = 214, base = 724, lo = 130, hi = 170;
+  const X = (t: number) => x0 + ((t - series.from) / (series.to - series.from)) * (x1 - x0);
+  const Y = (p: number) => base - ((p - lo) / (hi - lo)) * (base - top);
+  const at = (pts: number[][], t: number) => {
+    let v = pts[0]![1]!;
+    for (const [pt, p] of pts) if (pt! <= t) v = p!;
+    return v;
+  };
+  // each series as a step line: a print (or a swap) holds until the next one
+  const stepPath = (pts: number[][], from: number) => {
+    let d = `M${X(from).toFixed(1)},${Y(at(pts, from)).toFixed(1)}`;
+    for (const [t, p] of pts) if (t! > from && t! <= series.to) d += ` H${X(t!).toFixed(1)} V${Y(p!).toFixed(1)}`;
+    return `${d} H${x1}`;
+  };
+  const j0 = Date.parse(jump.from) / 1000;
+  const j1 = Date.parse(jump.to) / 1000;
+  // what the LPs gave away: the space between the feed and a pool below it, during the jump
+  const upper: string[] = [];
+  const lower: string[] = [];
+  for (let t = j0; t <= j1; t += 2) {
+    const f = at(series.feed, t);
+    upper.push(`${X(t).toFixed(1)},${Y(f).toFixed(1)}`);
+    lower.unshift(`${X(t).toFixed(1)},${Y(Math.min(f, at(series.pool, t))).toFixed(1)}`);
+  }
+  const before = at(series.feed, j0 - 1);
+  const peak = Math.max(...series.feed.filter(([t]) => t! >= j0 && t! <= j1).map(([, p]) => p!));
+  const rise = Math.round((peak / before - 1) * 100);
+  const wt = Date.parse(jump.worstAt) / 1000;
+  const et = (t: number) => new Date((t - 5 * 3600) * 1000).toISOString().slice(11, 16); // EST in November
+  const ticks: number[] = [];
+  for (let t = Math.ceil(series.from / 300) * 300; t <= series.to; t += 300) ticks.push(t);
+  const money = (v: number) => `$${Math.abs(v).toLocaleString("en-US")}`;
+  return (
+    <Ground light={C.sell} x={70} y={46} strength={0.1}>
+      <Img src={staticFile("brand/unison-lockup-porcelain.svg")} style={{ position: "absolute", left: 70, top: 62, height: 40 }} />
+      <div style={{ position: "absolute", right: 70, top: 68, fontFamily: F.mono, fontSize: 24, color: C.ink3 }}>unisonfi.com</div>
+      <div style={{ position: "absolute", left: 70, width: 640, top: 150 }}>
+        <div style={{ fontFamily: F.text, fontWeight: 600, fontSize: 26, color: C.champagne }}>The Monday Gap · NVDA on Monad · 23 November</div>
+        <div style={{ fontFamily: F.display, fontSize: 80, lineHeight: 1.04, marginTop: 14 }}>
+          Not the weekend.
+          <br />
+          Eleven minutes
+          <br />
+          on Monday.
+        </div>
+        {[
+          { v: money(quiet.atNextUsd), label: `lost over ${Math.round(quiet.hours)} hours, from Friday's close to ${et(j0)} ET Monday`, ink: C.ink2, mark: false },
+          { v: money(jump.atNextUsd), label: `lost in the next ${Math.round(jump.minutes)} minutes, as NVDA jumped ${rise}%`, ink: C.ink, mark: true },
+        ].map((r, i) => (
+          <div key={r.v} style={{ position: "relative", marginTop: i ? 26 : 42, display: "grid", gridTemplateColumns: "236px 1fr", alignItems: "center", gap: 16 }}>
+            {r.mark ? <span style={{ position: "absolute", left: -30, top: "50%", marginTop: -24, width: 12, height: 48, borderRadius: 4, background: `color-mix(in oklch, ${LOSS} 55%, transparent)` }} /> : null}
+            <div style={{ fontFamily: F.display, fontSize: 66, lineHeight: 1, color: r.ink }}>{r.v}</div>
+            <div style={{ fontFamily: F.text, fontSize: 24, lineHeight: 1.34, color: r.mark ? C.ink2 : C.ink3 }}>{r.label}</div>
+          </div>
+        ))}
+      </div>
+      <svg width={1600} height={900} style={{ position: "absolute", inset: 0 }}>
+        {/* the legend, above the plot */}
+        {[
+          { label: "Chainlink's feed", kind: "line", color: FEED },
+          { label: "The pool's price", kind: "line", color: POOL },
+          { label: "What LPs lost", kind: "fill", color: LOSS },
+        ].reduce<{ x: number; els: ReactNode[] }>(
+          (acc, l) => {
+            const w = l.label.length * 11.2 + 74;
+            acc.els.push(
+              <g key={l.label}>
+                {l.kind === "line" ? <line x1={acc.x} x2={acc.x + 34} y1={160} y2={160} stroke={l.color} strokeWidth={4} strokeLinecap="round" /> : <rect x={acc.x} y={150} width={34} height={20} rx={4} fill={l.color} fillOpacity={0.5} />}
+                <text x={acc.x + 46} y={168} fontFamily="Mona Sans" fontSize={22} fill={C.ink2}>{l.label}</text>
+              </g>,
+            );
+            acc.x += w;
+            return acc;
+          },
+          { x: x0, els: [] },
+        ).els}
+        {[140, 150, 160, 170].map((g) => (
+          <g key={g}>
+            <line x1={x0} x2={x1} y1={Y(g)} y2={Y(g)} stroke={C.ink3} strokeOpacity={0.16} strokeWidth={1.5} />
+            <text x={x0 - 16} y={Y(g) + 8} textAnchor="end" fontFamily="Mona Sans" fontSize={22} fill={C.ink3}>${g}</text>
+          </g>
+        ))}
+        <polygon points={[...upper, ...lower].join(" ")} fill={LOSS} fillOpacity={0.32} />
+        <path d={stepPath(series.feed, series.from)} fill="none" stroke={FEED} strokeWidth={4} strokeLinejoin="round" />
+        <path d={stepPath(series.pool, series.pool[0]![0]!)} fill="none" stroke={POOL} strokeWidth={4} strokeLinejoin="round" />
+        {/* the widest gap, labelled; nothing else is */}
+        <line x1={X(wt)} x2={X(wt)} y1={Y(jump.worstFeed) + 6} y2={Y(jump.worstPool) + 22} stroke={C.ink} strokeWidth={2} />
+        <text x={X(wt) - 8} y={Y(jump.worstPool) + 58} fontFamily="Mona Sans" fontWeight={600} fontSize={28} fill={C.ink}>{(Math.abs(jump.worstLag) * 100).toFixed(2)}% behind</text>
+        <text x={X(wt) - 8} y={Y(jump.worstPool) + 90} fontFamily="Mona Sans" fontSize={21} fill={C.ink2}>${jump.worstPool.toFixed(2)} against ${jump.worstFeed.toFixed(2)} at {et(wt)}:{new Date(wt * 1000).toISOString().slice(17, 19)} ET</text>
+        <text x={x1} y={Y(166.4)} textAnchor="end" fontFamily="Mona Sans" fontSize={22} fill={C.ink2}>Chainlink's feed</text>
+        <text x={x1} y={Y(157.6)} textAnchor="end" fontFamily="Mona Sans" fontSize={22} fill={C.ink2}>the pool</text>
+        <line x1={x0} x2={x1} y1={base} y2={base} stroke={C.ink3} strokeOpacity={0.5} strokeWidth={1.5} />
+        {ticks.map((t, i) => (
+          <text key={t} x={X(t)} y={base + 34} textAnchor="middle" fontFamily="Mona Sans" fontSize={22} fill={C.ink3}>{et(t)}{i === ticks.length - 1 ? " ET" : ""}</text>
+        ))}
+      </svg>
+      <div style={{ position: "absolute", left: 70, right: 70, bottom: 40, fontFamily: F.text, fontSize: 22, lineHeight: 1.4, color: C.ink3 }}>
+        Each swap's side for the liquidity providers, valued at Chainlink's next print after it, net of the pool's 0.01% fee. Uniswap v4 wNVDAx/USDC and Chainlink wNVDAx-USD on Monad mainnet, read from the chain. Script: github.com/iamdflame/unison
       </div>
     </Ground>
   );

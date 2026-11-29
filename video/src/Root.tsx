@@ -17,7 +17,7 @@ import { Live, LIVE_FRAMES } from "./scenes/Live";
 import { PhotoFinish } from "./scenes/PhotoFinish";
 import { Thirteen } from "./scenes/Thirteen";
 import { Verify } from "./scenes/Verify";
-import { XAvatar, XHeader, XHow, XPaid, XPowers, XWait, XWeek } from "./social/X";
+import { XAvatar, XGap, XHeader, XHow, XPaid, XPowers, XWait, XWeek } from "./social/X";
 import { CardPaid, CardWait } from "./social/cards";
 import { SEAL_FILM, SealFilm } from "./social/film/SealFilm";
 import { TH, ThumbAd, ThumbCre, ThumbDemo, ThumbEnvio, ThumbMetaMask, ThumbPitch, TW } from "./thumbs/Thumbs";
@@ -130,6 +130,7 @@ export const Root = () => (
     <Still id="XPowers" component={XPowers} width={1600} height={900} />
     <Still id="XPaid" component={XPaid} width={1600} height={900} />
     <Still id="XWait" component={XWait} width={1600} height={900} />
+    <Still id="XGap" component={XGap} width={1600} height={900} />
     <Still id="CardPaid" component={CardPaid} width={1600} height={900} />
     <Still id="CardWait" component={CardWait} width={1600} height={900} />
     <Composition id="SealFilm" component={SealFilm} fps={SEAL_FILM.fps} width={SEAL_FILM.width} height={SEAL_FILM.height} durationInFrames={SEAL_FILM.seconds * SEAL_FILM.fps} />
