@@ -6,7 +6,12 @@
 
 ## Why
 
-On 23 November 2026, NVDA jumped 21% in eleven minutes of pre-market trading. The wNVDAx/USDC pool on Monad fell up to 7.85% behind Chainlink's feed, and its liquidity providers lost $3,527, measured swap by swap from the chain ([the Monday Gap #1](evidence/monday-gap.md)). The 48 hours the feed was frozen that weekend cost them $30.
+On 23 November 2026, NVDA jumped 21% in eleven minutes of pre-market trading. The wNVDAx/USDC pool on Monad fell up to 7.85% behind Chainlink's feed. Its liquidity providers lost $3,527, measured swap by swap from the chain ([the Monday Gap #1](evidence/monday-gap.md)). The 48 hours the feed was frozen that weekend cost them $30.
+
+**83% of that loss was a gap anyone could see on chain:** the pool's price against Chainlink's latest print at the moment of each swap. That's the part rule 1 below charges for.
+- Measured over the 210 swaps from 08:55:44 to 09:06:50 ET: $2,989 of $3,585.
+- This cut is by time, so it counts four more swaps than the evidence page's 206, which share those boundary seconds.
+- The remaining 17% came from the next print moving further.
 
 ## The two rules
 
