@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@remotion/cli": "4.0.533",
+    "@remotion/cli": "4.0.549",
     "@remotion/media-utils": "4.0.533",
     "@remotion/transitions": "4.0.533",
     "@types/qrcode": "^1.5.6",
@@ -24,6 +24,6 @@
     "@remotion/install-whisper-cpp": "^4.0.533",
     "@types/react": "^19.3.0",
     "typescript": "^5.9.0",
-    "viem": "^2.57.2"
+    "viem": "^2.58.10"
   }
 }
