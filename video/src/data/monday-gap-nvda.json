@@ -7,11 +7,11 @@
   "to": "2026-11-23T13:55:44Z",
   "hours": 64.9,
   "swaps": 40330,
-  "atNextUsd": -187
+  "atNextUsd": -159
  },
  "weekend": {
-  "from": "2026-11-21T00:59:34.000Z",
-  "to": "2026-11-23T01:00:31.000Z",
+  "from": "2026-11-21T00:59:34Z",
+  "to": "2026-11-23T01:00:31Z",
   "hours": 48.01583333333333,
   "feedFroze": 130.25120662,
   "feedReopened": 133.5778479,
@@ -25,6 +25,7 @@
   "minutes": 11.1,
   "swaps": 206,
   "atNextUsd": -3527,
+  "atLatestUsd": -3000,
   "worstLag": -0.07850988925081437,
   "worstAt": "2026-11-23T14:00:50Z",
   "worstPool": 147.73170013783042,
@@ -34,7 +35,7 @@
   "swaps": 42763,
   "volumeUsd": 1586975,
   "feesUsd": 159,
-  "atNextUsd": -3905,
+  "atNextUsd": -3877,
   "atOpenUsd": -14910
  },
  "series": {

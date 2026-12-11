@@ -97,18 +97,35 @@ async function measure() {
     client.readContract({ address: FEED, abi: feedAbi, functionName: "decimals" }).then(Number),
   ]);
 
-  // Chainlink's rounds over the window, newest first, walking back within the phase
-  const rounds = [];
-  let [rid] = await client.readContract({ address: FEED, abi: feedAbi, functionName: "latestRoundData" });
-  for (let i = 0; i < 5000; i++) {
-    const [id, answer, startedAt, updatedAt] = await patient(() => client.readContract({ address: FEED, abi: feedAbi, functionName: "getRoundData", args: [rid] }));
-    if (updatedAt === 0n) break;
-    if (Number(startedAt) < FROM - 6 * 3600) break;
-    if (Number(startedAt) <= TO + 3600) rounds.push({ round: id.toString(), price: Number(answer) / 10 ** feedDec, observedAt: Number(startedAt), landedAt: Number(updatedAt) });
-    if ((rid & 0xffffffffffffffffn) <= 1n) break;
-    rid -= 1n;
+  // Chainlink's rounds over the window. Round ids run 1, 2, 3… inside a phase (the high 16 bits), so the first round
+  // of the window is found by binary search, then the window is read forward in parallel batches
+  const roundAt = (rid) => patient(() => client.readContract({ address: FEED, abi: feedAbi, functionName: "getRoundData", args: [rid] }));
+  const [latestId] = await client.readContract({ address: FEED, abi: feedAbi, functionName: "latestRoundData" });
+  const phase = latestId >> 64n;
+  const idOf = (n) => (phase << 64n) | n;
+  const START = FROM - 6 * 3600;
+  let lo = 1n;
+  let hi = latestId & 0xffffffffffffffffn;
+  if (Number((await roundAt(idOf(lo)))[2]) > START) throw new Error("the feed's current phase starts inside the window; this script reads one phase only");
+  while (lo < hi) {
+    const mid = (lo + hi + 1n) / 2n;
+    if (Number((await roundAt(idOf(mid)))[2]) <= START) lo = mid;
+    else hi = mid - 1n;
   }
-  rounds.reverse();
+  const rounds = [];
+  const lastAgg = latestId & 0xffffffffffffffffn;
+  for (let n = lo, done = false; n <= lastAgg && !done; n += 25n) {
+    const ids = [];
+    for (let k = n; k < n + 25n && k <= lastAgg; k++) ids.push(idOf(k));
+    for (const [id, answer, startedAt, updatedAt] of await Promise.all(ids.map(roundAt))) {
+      if (Number(startedAt) > TO + 3600) {
+        done = true;
+        break;
+      }
+      rounds.push({ round: id.toString(), price: Number(answer) / 10 ** feedDec, observedAt: Number(startedAt), landedAt: Number(updatedAt) });
+    }
+  }
+  console.log(`${rounds.length} Chainlink rounds`);
 
   // The pool's swaps
   const fromBlock = await blockAt(FROM);
@@ -200,6 +217,8 @@ function analyse(run) {
     s.atOpen = s.lpUsdc + s.lpNvda * openRef.price;
     s.feedPrice = last >= 0 ? rounds[last].price : null;
     s.lag = s.feedPrice ? s.poolPrice / s.feedPrice - 1 : null;
+    // valued at the latest print the swap could see: the part of the loss a rule reading the live feed can charge for
+    s.atLatest = s.feedPrice ? s.lpUsdc + s.lpNvda * s.feedPrice : null;
     // older saved runs lack the fee field; every swap sampled from this pool paid 100 (0.01%)
     const pips = s.fee ?? Number(opt("--fee", 100));
     fees[s.fee === undefined ? "assumed" : "known"]++;
@@ -227,6 +246,7 @@ function analyse(run) {
     swaps: rows.length,
     volumeUsd: rows.reduce((a, r) => a + Math.abs(r.lpUsdc), 0),
     feesUsd: rows.reduce((a, r) => a + r.feeUsd, 0),
+    atLatestUsd: rows.reduce((a, r) => a + (r.atLatest ?? 0), 0),
     atNextUsd: rows.reduce((a, r) => a + (r.atNext ?? 0), 0),
     atOpenUsd: rows.reduce((a, r) => a + r.atOpen, 0),
     lpNetShares: rows.reduce((a, r) => a + r.lpNvda, 0),
@@ -265,6 +285,7 @@ function analyse(run) {
       minutes: (j1 - j0) / 60,
       swaps: jump.run.length,
       atNextUsd: jump.loss,
+      atLatestUsd: jump.run.reduce((a, r) => a + (r.atLatest ?? 0), 0),
       worstLag: worst.lag,
       worstAt: iso(worst.t),
       worstPool: worst.poolPrice,
@@ -290,6 +311,7 @@ console.log(`${"before the open".padEnd(38)} ${String(b.swaps).padStart(6)} ${("
 if (a.jump) {
   const j = a.jump;
   console.log(`\nthe jump: ${j.from} → ${j.to} (${j.minutes.toFixed(1)} min, ${j.swaps} swaps): LPs ${usd(j.atNextUsd)} at the next print`);
+  console.log(`  of which ${usd(j.atLatestUsd)} was the gap to the latest print each swap could see; ${usd(j.atNextUsd - j.atLatestUsd)} came from the next print moving further`);
   console.log(`worst: pool $${j.worstPool.toFixed(2)} vs feed $${j.worstFeed.toFixed(2)} (${(j.worstLag * 100).toFixed(2)}%) at ${j.worstAt}`);
 }
 if (a.fees.assumed) console.log(`fees: ${a.fees.assumed} swaps had no fee field in the saved run; counted at --fee ${opt("--fee", 100)} (0.01%)`);
@@ -318,7 +340,7 @@ if (CARD) {
           atNextUsd: Math.round(quiet.reduce((x, p) => x + p.atNextUsd, 0)),
         },
         weekend: { ...a.freeze, swaps: a.phases[1].swaps, atNextUsd: Math.round(a.phases[1].atNextUsd) },
-        jump: { ...j, atNextUsd: Math.round(j.atNextUsd) },
+        jump: { ...j, atNextUsd: Math.round(j.atNextUsd), atLatestUsd: Math.round(j.atLatestUsd) },
         beforeOpen: { swaps: b.swaps, volumeUsd: Math.round(b.volumeUsd), feesUsd: Math.round(b.feesUsd), atNextUsd: Math.round(b.atNextUsd), atOpenUsd: Math.round(b.atOpenUsd) },
         series: { from: c0, to: c1, feed, pool: [...buckets.values()] },
       },

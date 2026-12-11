@@ -1,5 +1,10 @@
 # The Monday Gap #1: the NVDA pool on Monad, 20 to 23 November 2026
 
+> **Corrected 11 December 2026.** Friday evening's loss was first published as $60, and the close-to-open total as $3,905.
+> - **The cause:** the script read Chainlink's rounds backwards from the newest and stopped after 5,000. Run on 29 November, it missed the prints from 16:00 to 16:37 ET on Friday, so swaps in those minutes were valued at a later print.
+> - **The fix:** it now finds the window's first round by binary search.
+> - **Corrected:** $32 and $3,877. The weekend ($30) and the jump ($3,527) are unchanged.
+
 **Script:** `apps/web/scripts/research/monday-gap.mjs`. It is read-only, and its defaults reproduce every number on this page. `--out` saves the run; `--in` re-analyses a saved run without the chain.
 
 **Data, all from Monad mainnet:**
@@ -18,12 +23,12 @@ Both are net of the pool's 0.01% fee, which is inside the swap amounts.
 
 | Phase (ET) | Swaps | Volume | Fees | LPs, at the next print | LPs, at the open |
 |---|---:|---:|---:|---:|---:|
-| Fri 16:00 to 19:59, after the close, feed still printing | 4,208 | $170,707 | $17 | −$60 | −$3,041 |
+| Fri 16:00 to 19:59, after the close, feed still printing | 4,208 | $170,707 | $17 | −$32 | −$3,041 |
 | Fri 19:59 to Sun 20:00, the weekend, feed frozen for 48.0 h | 21,570 | $781,203 | $78 | −$30 | −$1,879 |
 | Sun 20:00 to Mon 08:55, feed back, before the jump | 14,552 | $442,615 | $44 | −$97 | −$2,630 |
 | Mon 08:55:44 to 09:06:50, the jump | 206 | $58,640 | $6 | −$3,527 | −$7,052 |
 | Mon 09:06 to 09:30, after the jump, before the open | 2,227 | $133,809 | $13 | −$191 | −$308 |
-| **Friday's close to Monday's open** | **42,763** | **$1,586,975** | **$159** | **−$3,905** | **−$14,910** |
+| **Friday's close to Monday's open** | **42,763** | **$1,586,975** | **$159** | **−$3,877** | **−$14,910** |
 
 - **The weekend was cheap.** Liquidity providers lost $30 over the 48 hours the feed was frozen.
   - The feed froze at $130.25 on Friday at 19:59 ET and reopened at $133.58 on Sunday at 20:00 ET.
@@ -31,21 +36,21 @@ Both are net of the pool's 0.01% fee, which is inside the swap amounts.
 - **Eleven minutes on Monday were not.**
   - Between 08:53:48 and 09:04:49 ET, Chainlink's feed went from $136.17 to $165.33 (+21%).
   - The pool fell behind: by as much as 7.85% ($147.73 against $160.32 at 09:00:50 ET), and by more than 1% for 11.1 minutes.
-  - Those 206 swaps cost the liquidity providers $3,527 at the next print. That's 90% of the whole period's $3,905, and 22 times the $159 in fees the pool earned from Friday's close to the open.
+  - Those 206 swaps cost the liquidity providers $3,527 at the next print. That's 91% of the whole period's $3,877, and 22 times the $159 in fees the pool earned from Friday's close to the open.
+  - $3,000 of it (85%) was already visible before each swap: the gap between the pool and Chainlink's latest print. The other $527 came from the next print moving further.
 - **Most of the at-the-open total is inventory.** On net, the liquidity providers sold 722 wNVDAx on the way up. No pricing rule prevents that.
 
 ## Limits
 
 - One weekend and one pool.
-- **The fee:** the saved run behind this page doesn't carry each swap's fee field. Every one of 232 swaps sampled from this pool on the chain paid 100 (0.01%), so fees are counted at that. The script now records each swap's fee.
+- **The fee:** read from each swap's own fee field. All 60,680 paid 0.01%.
 - **"Next print" counts only what the next official observation revealed.** The feed prints about every 30 seconds while it's live. A slower drift after that isn't counted, so this measures the stale-price loss, not every loss.
 
 ## What it means for Unison
 
 - **For these pools, the danger wasn't the closed weekend.** It was a fast move while the feed was live, and the minutes the pool trailed it.
-- **What's next:** a Uniswap v4 hook for these pools.
+- **The answer: a Uniswap v4 hook for these pools**, built and tested on a fork of Monad mainnet since this was first published. See [HOOK.md](../HOOK.md).
   - Live market: a swap that moves the pool toward the feed's latest print pays the gap between them, so it goes to the liquidity providers instead of the arbitrageur.
   - Frozen feed: trading stays inside a band around the last print that widens with time, the rule Unison's weekend auctions already use.
-
-  It's a spec in progress, not built.
 - The weekend's own risk shows up across many weekends, not one: see [weekend-gaps.md](weekend-gaps.md).
+- **The next week was quiet:** [the Monday Gap #2](monday-gap-2.md).
