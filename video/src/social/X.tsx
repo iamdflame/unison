@@ -4,7 +4,6 @@ import { C, F } from "../brand";
 import { CHALLENGE, CHALLENGE_RESULT, PHOTO_FINISH } from "../data/chain";
 import waits from "../data/causal-waits.json";
 import gap from "../data/monday-gap-nvda.json";
-import rounds from "../data/mon-rounds.json";
 import { glow } from "../kit/Fx";
 import { Grain } from "../kit/Grain";
 
@@ -25,26 +24,6 @@ function Ground({ light = C.champagne, x = 50, y = 40, strength = 0.18, children
   );
 }
 
-// the feed's heartbeat: the last 20 rounds of Chainlink's MON/USD on Monad, as the CRE film draws them
-const R = rounds.rounds.slice(-20);
-function heartbeat(x0: number, x1: number, base: number, spike: number) {
-  const t0 = R[0]!.observedAt - 20;
-  const t1 = R.at(-1)!.landedAt + 20;
-  const lo = Math.min(...R.map((r) => r.price));
-  const hi = Math.max(...R.map((r) => r.price));
-  const x = (sec: number) => x0 + ((sec - t0) / (t1 - t0)) * (x1 - x0);
-  const y = (p: number) => base + spike * 0.18 - ((p - lo) / (hi - lo)) * spike * 0.36;
-  let level = y(R[0]!.price);
-  let d = `M${x0},${level.toFixed(1)}`;
-  for (const r of R) {
-    const xo = x(r.observedAt);
-    const next = y(r.price);
-    for (const [px, py] of [[xo - 8, level], [xo - 5.5, level - spike * 0.04], [xo - 3.5, level], [xo - 1.6, level + spike * 0.05], [xo, level - spike], [xo + 2.4, next + spike * 0.3], [xo + 5, next]] as const) d += ` L${px.toFixed(1)},${py.toFixed(1)}`;
-    level = next;
-  }
-  return `${d} L${x1},${level.toFixed(1)}`;
-}
-
 /** The avatar: the mark alone, inside a seal's ring, read at 48 px in a circle. */
 export const XAvatar = () => (
   <AbsoluteFill style={{ background: C.deep, overflow: "hidden" }}>
@@ -60,38 +39,104 @@ export const XAvatar = () => (
   </AbsoluteFill>
 );
 
-/** The header: the tagline and what it means, over the feed's own heartbeat. */
-export const XHeader = () => (
-  <Ground light={C.champagne} x={50} y={36} strength={0.16}>
-    <svg width={1500} height={500} style={{ position: "absolute", inset: 0 }}>
-      <defs>
-        <filter id="x-glow" x="-5%" y="-60%" width="110%" height="220%">
-          <feGaussianBlur stdDeviation="5" />
-        </filter>
-        <linearGradient id="x-fade" x1="0" x2="1">
-          <stop offset="0" stopColor="white" stopOpacity="0.15" />
-          <stop offset="0.3" stopColor="white" stopOpacity="0.75" />
-          <stop offset="0.7" stopColor="white" stopOpacity="0.75" />
-          <stop offset="1" stopColor="white" stopOpacity="0.15" />
-        </linearGradient>
-        <mask id="x-mask">
-          <rect width="1500" height="500" fill="url(#x-fade)" />
-        </mask>
-      </defs>
-      <g mask="url(#x-mask)" opacity={0.55}>
-        <path d={heartbeat(-20, 1520, 408, 72)} fill="none" stroke={C.accent} strokeWidth={7} opacity={0.5} filter="url(#x-glow)" strokeLinejoin="round" />
-        <path d={heartbeat(-20, 1520, 408, 72)} fill="none" stroke={C.accent} strokeWidth={2.2} strokeLinejoin="round" />
-      </g>
-    </svg>
-    <div style={{ position: "absolute", left: 0, right: 0, top: 92, textAlign: "center" }}>
-      {/* the mainnet beta concluded on 18 November 2026: the header names where it is built, not that it is live */}
-      <div style={{ fontFamily: F.text, fontWeight: 600, fontSize: 22, letterSpacing: "0.32em", color: C.champagne }}>BUILT ON MONAD · PRICED BY CHAINLINK</div>
-      <div style={{ fontFamily: F.display, fontSize: 96, lineHeight: 1.05, marginTop: 14, color: C.ink, textShadow: glow(C.champagne, 0.45) }}>Prices nobody saw first.</div>
-      <div style={{ fontFamily: F.text, fontSize: 29, color: C.ink2, marginTop: 14 }}>An exchange for tokenized stocks where every order is sealed before its price exists.</div>
-    </div>
-    <div style={{ position: "absolute", right: 70, top: 318, fontFamily: F.mono, fontSize: 22, color: C.ink3, letterSpacing: "0.04em" }}>unisonfi.com</div>
-  </Ground>
-);
+/**
+ * The header: UnisonHook's claim beside the eleven minutes it answers. 23 November on Monad's wNVDAx/USDC pool:
+ * Chainlink's price jumps, the pool lags behind it, and the gap between them is what the LPs paid. The proof line is
+ * the fork test's (docs/HOOK.md); the lines are the Monday Gap's own data (src/data/monday-gap-nvda.json).
+ */
+export const XHeader = () => {
+  const { series, jump } = gap;
+  const FEED = "oklch(0.66 0.14 266)"; // the pair XGap checked on this surface
+  const POOL = "oklch(0.66 0.12 80)";
+  const LOSS = C.sell;
+  const j0 = Date.parse(jump.from) / 1000;
+  const j1 = Date.parse(jump.to) / 1000;
+  const t0 = j0 - 240;
+  const t1 = j1 + 180;
+  const at = (pts: number[][], t: number) => {
+    let v = pts[0]![1]!;
+    for (const [pt, p] of pts) if (pt! <= t) v = p!;
+    return v;
+  };
+  const seen = [...series.feed, ...series.pool].filter(([t]) => t! >= t0 && t! <= t1).map(([, p]) => p!);
+  const lo = Math.min(...seen) - 1.5;
+  const hi = Math.max(...seen) + 1.5;
+  const x0 = 800, x1 = 1420, top = 100, base = 348;
+  const X = (t: number) => x0 + ((t - t0) / (t1 - t0)) * (x1 - x0);
+  const Y = (p: number) => base - ((p - lo) / (hi - lo)) * (base - top);
+  // a print (or a swap) holds until the next one
+  const stepPath = (pts: number[][]) => {
+    let d = `M${x0},${Y(at(pts, t0)).toFixed(1)}`;
+    for (const [t, p] of pts) if (t! > t0 && t! <= t1) d += ` H${X(t!).toFixed(1)} V${Y(p!).toFixed(1)}`;
+    return `${d} H${x1}`;
+  };
+  const upper: string[] = [];
+  const lower: string[] = [];
+  for (let t = j0; t <= j1; t += 2) {
+    const f = at(series.feed, t);
+    upper.push(`${X(t).toFixed(1)},${Y(f).toFixed(1)}`);
+    lower.unshift(`${X(t).toFixed(1)},${Y(Math.min(f, at(series.pool, t))).toFixed(1)}`);
+  }
+  const wt = Date.parse(jump.worstAt) / 1000;
+  const et = (t: number) => new Date((t - 5 * 3600) * 1000).toISOString().slice(11, 16); // EST in November
+  const legend = [
+    { label: "Chainlink's price", color: FEED, fill: false },
+    { label: "the pool's price", color: POOL, fill: false },
+    { label: "the gap LPs paid", color: LOSS, fill: true },
+  ];
+  return (
+    <Ground light={C.champagne} x={24} y={44} strength={0.13}>
+      <AbsoluteFill style={{ background: `radial-gradient(ellipse 34% 60% at 76% 50%, color-mix(in oklch, ${LOSS} 9%, transparent), transparent 70%)` }} />
+      <div style={{ position: "absolute", left: 92, top: 84, width: 640 }}>
+        <div style={{ fontFamily: F.text, fontWeight: 600, fontSize: 19, letterSpacing: "0.28em", color: C.champagne }}>UNISONHOOK · BUILT ON MONAD</div>
+        <div style={{ fontFamily: F.display, fontSize: 62, lineHeight: 1.04, marginTop: 18, color: C.ink, textShadow: glow(C.champagne, 0.4) }}>
+          The swap that
+          <br />
+          closes the gap
+          <br />
+          pays the LPs.
+        </div>
+        <div style={{ fontFamily: F.text, fontSize: 23, lineHeight: 1.36, color: C.ink2, marginTop: 18, width: 560 }}>
+          23 Nov on a fork: $1,334.03 taken from a plain pool&apos;s LPs, $16.61 with the hook.
+        </div>
+      </div>
+      <svg width={1500} height={500} style={{ position: "absolute", inset: 0 }}>
+        <defs>
+          <filter id="xh-glow" x="-5%" y="-20%" width="110%" height="140%">
+            <feGaussianBlur stdDeviation="4" />
+          </filter>
+        </defs>
+        {/* the baseline and the window's two ends, as hairlines */}
+        <line x1={x0} x2={x1} y1={base + 14} y2={base + 14} stroke={C.line} strokeWidth={1.5} />
+        <polygon points={[...upper, ...lower].join(" ")} fill={`color-mix(in oklch, ${LOSS} 34%, transparent)`} />
+        <path d={stepPath(series.pool)} fill="none" stroke={POOL} strokeWidth={2.6} strokeLinejoin="round" />
+        <path d={stepPath(series.feed)} fill="none" stroke={FEED} strokeWidth={8} opacity={0.45} filter="url(#xh-glow)" strokeLinejoin="round" />
+        <path d={stepPath(series.feed)} fill="none" stroke={FEED} strokeWidth={3} strokeLinejoin="round" />
+        {/* the worst moment: the pool furthest behind the feed */}
+        <line x1={X(wt)} x2={X(wt)} y1={Y(jump.worstFeed)} y2={Y(jump.worstPool)} stroke={C.ink} strokeWidth={1.5} strokeDasharray="3 4" opacity={0.8} />
+        <circle cx={X(wt)} cy={Y(jump.worstFeed)} r={5} fill={FEED} stroke={C.deep} strokeWidth={2} />
+        <circle cx={X(wt)} cy={Y(jump.worstPool)} r={5} fill={POOL} stroke={C.deep} strokeWidth={2} />
+      </svg>
+      <div style={{ position: "absolute", left: X(wt) + 14, top: (Y(jump.worstFeed) + Y(jump.worstPool)) / 2 - 15, fontFamily: F.text, fontSize: 20, color: C.ink, whiteSpace: "nowrap" }}>
+        {(Math.abs(jump.worstLag) * 100).toFixed(2)}% behind
+      </div>
+      <div style={{ position: "absolute", left: x0, top: base + 28, display: "flex", gap: 26, fontFamily: F.text, fontSize: 18, color: C.ink2 }}>
+        {legend.map((l) => (
+          <div key={l.label} style={{ display: "flex", alignItems: "center", gap: 9 }}>
+            <span style={{ width: l.fill ? 14 : 22, height: l.fill ? 14 : 3, borderRadius: l.fill ? 3 : 2, background: l.fill ? `color-mix(in oklch, ${l.color} 55%, transparent)` : l.color }} />
+            {l.label}
+          </div>
+        ))}
+      </div>
+      <div style={{ position: "absolute", left: x0, right: 1500 - x1, top: base + 58, display: "flex", justifyContent: "space-between", fontFamily: F.text, fontSize: 17, color: C.ink3 }}>
+        <span>
+          NVDA on Monad · 23 Nov 2026 · {et(t0)} to {et(t1)} ET
+        </span>
+        <span style={{ fontFamily: F.mono }}>unisonfi.com</span>
+      </div>
+    </Ground>
+  );
+};
 
 /** A post card: how an order is priced, on the photo finish's real auction. */
 export const XHow = () => {
