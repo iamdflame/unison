@@ -54,14 +54,15 @@ async function measure() {
   // Public endpoints fail now and then (a Cloudflare 520 stopped the first run): each call falls through to the next
   const RPCS = [RPC, "https://rpc-mainnet.monadinfra.com", "https://rpc.ankr.com/monad_mainnet", "https://monad-mainnet.drpc.org"].filter((u, i, a) => a.indexOf(u) === i);
   const client = createPublicClient({ transport: fallback(RPCS.map((u) => http(u, { retryCount: 3, retryDelay: 400, timeout: 30_000 }))) });
-  /** One more layer of patience on top of the fallback: a whole round of endpoints can fail together. */
-  async function patient(fn, tries = 6) {
+  /** One more layer of patience on top of the fallback: a whole round of endpoints can fail together (a DNS fault
+   *  ended an 8-hour run on 11 Dec), so the wait doubles each try, up to 30 s. */
+  async function patient(fn, tries = 10) {
     for (let i = 1; ; i++) {
       try {
         return await fn();
       } catch (e) {
         if (i >= tries) throw e;
-        await new Promise((r) => setTimeout(r, 1000 * i));
+        await new Promise((r) => setTimeout(r, Math.min(30_000, 1000 * 2 ** (i - 1))));
       }
     }
   }
@@ -133,15 +134,18 @@ async function measure() {
   console.log(`window ${iso(FROM)} → ${iso(TO)}: blocks ${fromBlock}–${toBlock}`);
   const logs = [];
   let step = 1000n;
+  let faults = 0;
   for (let b = fromBlock; b <= toBlock; ) {
     const end = b + step - 1n < toBlock ? b + step - 1n : toBlock;
     try {
       const got = await patient(() => client.getLogs({ address: POOL_MANAGER, event: swapEvent, args: { id: POOL_ID }, fromBlock: b, toBlock: end }), 3);
       logs.push(...got);
       b = end + 1n;
+      faults = 0;
     } catch (e) {
-      if (step <= 100n) throw e;
-      step = step / 2n < 100n ? 100n : step / 2n; // the public endpoint caps the range; narrow and retry
+      if (step > 100n) step = step / 2n < 100n ? 100n : step / 2n; // the public endpoint caps the range; narrow and retry
+      else if (++faults > 10) throw e;
+      else await new Promise((r) => setTimeout(r, 15_000)); // already at the floor, so it's the network: wait it out
     }
   }
   console.log(`${logs.length} swaps`);
@@ -174,7 +178,8 @@ async function measure() {
     const s = swapperSide ? -1 : 1; // flip the swapper's side to the LPs'
     const [aU, aS] = usdcIs0 ? [l.args.amount0, l.args.amount1] : [l.args.amount1, l.args.amount0];
     swaps.push({
-      t: await timeOf(l.blockNumber),
+      // Monad's endpoints return each log's block time; ask for the block only when one doesn't
+      t: l.blockTimestamp != null ? Number(l.blockTimestamp) : await timeOf(l.blockNumber),
       block: Number(l.blockNumber),
       tx: l.transactionHash,
       lpUsdc: (s * Number(aU)) / 10 ** usdcDec, // the LPs' USDC change
