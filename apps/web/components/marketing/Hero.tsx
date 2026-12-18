@@ -9,7 +9,7 @@ import { HeroSession } from "./HeroSession";
  * The first screen. The headline is static and paints first (it is the LCP); the instrument beside it is alive.
  * Copy that depends on Wall Street's session renders on the client, so cached HTML never states a stale fact.
  */
-export function Hero() {
+export function Hero({ archive = false }: { archive?: boolean }) {
   const nvda = marketByTicker("aNVDA")!;
   return (
     <section aria-labelledby="hero-title" className="relative">
@@ -17,6 +17,16 @@ export function Hero() {
         {/* phones read the headline, the words and the call to action in the first screen, then the instrument; from lg the
             words take the left column, the dial the right */}
         <div className="contents lg:col-span-6 lg:block">
+          {archive && (
+            // /auction: say what this page is before the headline says what the venue was
+            <p className="order-first max-w-xl text-sm leading-relaxed text-ink-2 lg:order-none lg:mb-8">
+              The archive of Unison&apos;s sealed-auction exchange, whose mainnet beta ran from {site.beta}.{" "}
+              <Link href="/" className="text-accent underline decoration-line-strong underline-offset-4 hover-fine:decoration-current">
+                Unison now builds UnisonHook
+              </Link>
+              .
+            </p>
+          )}
           <h1 id="hero-title" className="text-display-xxl order-1 text-ink lg:order-none">
             The market
             <br />
