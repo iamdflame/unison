@@ -35,7 +35,7 @@ const check = async (name, fn) => {
   await hydrated(p, "Menu");
   await check("phone menu opens from a tap", async () => {
     await p.getByRole("button", { name: "Menu" }).tap();
-    await p.getByRole("dialog").getByRole("link", { name: "Fairness" }).waitFor({ timeout: 30_000 }); // a cold server on CI
+    await p.getByRole("dialog").getByRole("link", { name: "Research" }).waitFor({ timeout: 30_000 }); // a cold server on CI
     await p.getByRole("button", { name: "Close" }).tap();
     await p.getByRole("dialog").waitFor({ state: "detached", timeout: 5_000 });
   });
@@ -63,7 +63,7 @@ const check = async (name, fn) => {
   await check("an early tap on the phone menu opens it once it arrives", async () => {
     if (released) throw new Error("the sheet arrived before the tap: the test did not exercise the handoff");
     await p.getByRole("button", { name: "Menu" }).tap();
-    await p.getByRole("dialog").getByRole("link", { name: "Fairness" }).waitFor({ timeout: 10_000 });
+    await p.getByRole("dialog").getByRole("link", { name: "Research" }).waitFor({ timeout: 10_000 });
   });
   await ctx.close();
 }
