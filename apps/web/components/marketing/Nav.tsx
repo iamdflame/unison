@@ -4,15 +4,13 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { ThemeMenu } from "@/components/ui/ThemeMenu";
 import { site } from "@/lib/content/site";
-import { archived } from "@/lib/venue/archive";
 import { Hallmark } from "@/components/ui/Hallmark";
 import { MobileMenu } from "./MobileMenu";
 
 const LINKS = [
-  { href: "/markets", label: "Markets" },
-  { href: "/fairness", label: "Fairness" },
-  { href: "/challenge", label: "Challenge" },
-  { href: "/developers", label: "Developers" },
+  { href: "/hook", label: "Hook" },
+  { href: "/research", label: "Research" },
+  { href: "/hook#pilot", label: "Pilot" },
 ];
 
 /**
@@ -38,8 +36,8 @@ export function Nav({ brand }: { brand: ReactNode }) {
         <Link href="/" className="flex items-center py-1.5 pr-1 outline-offset-4" aria-label="Unison, home">
           {brand}
         </Link>
-        {/* the venue's stage, as a hallmark: small capitals in a hairline box */}
-        <Hallmark className="hidden sm:inline-flex">{site.stage}</Hallmark>
+        {/* what the hook is today, as a hallmark: small capitals in a hairline box */}
+        <Hallmark className="hidden sm:inline-flex">{site.hook.stage}</Hallmark>
         <ul className="ml-6 hidden items-center gap-1 md:flex">
           {LINKS.map((l) => (
             <li key={l.href}>
@@ -53,11 +51,11 @@ export function Nav({ brand }: { brand: ReactNode }) {
           <MobileMenu />
           <ThemeMenu />
           <Link
-            href="/trade/aNVDA"
+            href="/hook#pilot"
             // phones carry one primary action per screen: the hero's, and the menu sheet's
             className="press tap hidden rounded-[var(--radius-sm)] bg-ink px-3.5 py-2 text-[13.5px] font-semibold text-bg hover-fine:opacity-90 sm:inline-flex"
           >
-            {archived ? "Try the demo" : "Start trading"}
+            Run a protected pool
           </Link>
         </div>
       </nav>

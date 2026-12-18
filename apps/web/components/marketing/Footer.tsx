@@ -3,9 +3,9 @@ import { StaticEmblem } from "@/components/brand/StaticEmblem";
 import { site } from "@/lib/content/site";
 
 const COLUMNS = [
-  { title: "Trade", links: [["Markets", "/markets"], ["Trade aNVDA", "/trade/aNVDA"], ["Vaults", "/vaults"], ["Portfolio", "/portfolio"]] },
-  { title: "Proof", links: [["Fairness monitor", "/fairness"], ["The challenge", "/challenge"], ["Evidence", `${site.repo}/tree/main/docs/evidence`], ["Threat model", `${site.repo}/blob/main/docs/THREAT_MODEL.md`], ["Status", "/status"]] },
-  { title: "Build", links: [["Developers", "/developers"], ["API", `${site.repo}/blob/main/docs/API.md`], ["Agents and MCP", `${site.repo}/blob/main/docs/AGENTS.md`], ["Source", site.repo]] },
+  { title: "Product", links: [["Hook", "/hook"], ["Research", "/research"], ["Pilot", "/hook#pilot"], ["Contact", "mailto:hello@unisonfi.com"]] },
+  { title: "Evidence", links: [["The evidence folder", `${site.repo}/tree/main/docs/evidence`], ["Contract source", `${site.repo}/blob/main/contracts/src/hooks/UnisonHook.sol`], ["Fork tests", `${site.repo}/blob/main/contracts/test/fork/UnisonHookFork.t.sol`], ["Source", site.repo]] },
+  { title: "Archive", links: [["The auction", "/auction"], ["The challenge", "/challenge"], ["Fairness", "/fairness"], ["Developers", "/developers"], ["Status", "/status"]] },
   { title: "Unison", links: [["Brand", "/brand"], ["Terms", "/legal/terms"], ["Privacy", "/legal/privacy"], ["Risk", "/legal/risk"]] },
 ] as const;
 
@@ -37,7 +37,9 @@ export function Footer() {
           <p className="dial-label text-[11px] text-ink-3">Unison · Calibre U-300</p>
         </div>
         <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6 text-xs text-ink-3">
-          <p>Tokenized stocks on Monad. {site.disclosure}</p>
+          <p>
+            UnisonHook: {site.hook.status} The sealed-auction exchange&apos;s mainnet beta ran from {site.beta} and has concluded.
+          </p>
           <p>MIT licensed · Built for the Monad Metropolis hackathon</p>
         </div>
       </div>

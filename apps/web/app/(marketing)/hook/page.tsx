@@ -62,25 +62,53 @@ export default function HookPage() {
 
   return (
     <>
-      <header className="mx-auto max-w-[1440px] px-5 pt-36 pb-16 sm:px-8 lg:px-12 lg:pt-44 lg:pb-24">
-        <div className="flex flex-wrap items-center gap-2">
-          <Hallmark>Fork-tested</Hallmark>
-          <Hallmark>Not audited</Hallmark>
-          <Hallmark>Not deployed</Hallmark>
+      <header className="mx-auto grid max-w-[1440px] gap-x-16 gap-y-14 px-5 pt-36 pb-16 sm:px-8 lg:grid-cols-12 lg:items-end lg:px-12 lg:pt-44 lg:pb-24">
+        <div className="lg:col-span-7">
+          <div className="flex flex-wrap items-center gap-2">
+            <Hallmark>Fork-tested</Hallmark>
+            <Hallmark>Not audited</Hallmark>
+            <Hallmark>Not deployed</Hallmark>
+          </div>
+          <h1 className="text-display-xl mt-8 text-ink">A Uniswap v4 hook for tokenized-stock pools.</h1>
+          <p className="text-lede mt-7 max-w-2xl text-ink-2">
+            UnisonHook reads Chainlink&apos;s price for the stock. While the feed is live, the swap that closes a gap between the pool and the feed pays it to the
+            liquidity providers. While the feed is frozen, the pool stays inside a band around the last print.
+          </p>
+          <div className="mt-10 flex flex-wrap items-center gap-3">
+            <a href="#pilot" className="press rounded-[var(--radius-sm)] bg-ink px-6 py-3.5 text-[15px] font-semibold text-bg">
+              Run a protected pool
+            </a>
+            <a href={SOURCE} className="press rounded-[var(--radius-sm)] px-6 py-3.5 text-[15px] font-semibold text-ink hairline">
+              Read the contract
+            </a>
+          </div>
         </div>
-        <h1 className="text-display-xl mt-8 max-w-5xl text-ink">A Uniswap v4 hook for tokenized-stock pools.</h1>
-        <p className="text-lede mt-7 max-w-2xl text-ink-2">
-          UnisonHook reads Chainlink&apos;s price for the stock. While the feed is live, the swap that closes a gap between the pool and the feed pays it to the
-          liquidity providers. While the feed is frozen, the pool stays inside a band around the last print.
-        </p>
-        <div className="mt-10 flex flex-wrap items-center gap-3">
-          <a href="#pilot" className="press rounded-[var(--radius-sm)] bg-ink px-6 py-3.5 text-[15px] font-semibold text-bg">
-            Run a protected pool
-          </a>
-          <a href={SOURCE} className="press rounded-[var(--radius-sm)] px-6 py-3.5 text-[15px] font-semibold text-ink hairline">
-            Read the contract
-          </a>
-        </div>
+        {/* the result, drawn to scale: the hooked pool's bar is the plain pool's, shrunk by what the hook kept */}
+        <figure className="lg:col-span-5 lg:pb-2">
+          <figcaption className="text-sm text-ink-3">
+            On a fork of Monad, what closing 23 November&apos;s worst gap took from the LPs
+          </figcaption>
+          {(
+            [
+              ["A plain pool", h.worstGap.plainUsd, "bg-ink"],
+              ["The same pool with UnisonHook", h.worstGap.hookedUsd, "bg-accent"],
+            ] as const
+          ).map(([label, usd, bar]) => (
+            <div key={label} className="mt-7 border-t border-line pt-4">
+              <div className="flex items-baseline justify-between gap-4">
+                <span className="text-ink-2">{label}</span>
+                <span className="numerals text-[clamp(36px,4.4vw,56px)] leading-none text-ink">{cents(usd)}</span>
+              </div>
+              <div className="mt-4 h-1.5 w-full rounded-full bg-sunken">
+                <div className={`h-full min-w-1.5 rounded-full ${bar}`} style={{ width: `${(usd / h.worstGap.plainUsd) * 100}%` }} />
+              </div>
+            </div>
+          ))}
+          <p className="tnum mt-5 text-xs text-ink-3">
+            Pool {price(h.worstGap.pool)} against Chainlink {price(h.worstGap.feed)}, {pct(1 - h.worstGap.pool / h.worstGap.feed)} behind. The real pool&apos;s
+            liquidity; not audited, not deployed.
+          </p>
+        </figure>
       </header>
 
       <Chapter

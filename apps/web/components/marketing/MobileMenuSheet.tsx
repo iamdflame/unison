@@ -4,16 +4,13 @@ import { Dialog } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { archived } from "@/lib/venue/archive";
 import { MENU_TRIGGER, MenuGlyph, menuHandoff } from "./MobileMenu";
 
 const LINKS = [
-  ["/markets", "Markets"],
-  ["/fairness", "Fairness"],
-  ["/challenge", "Challenge"],
-  ["/developers", "Developers"],
-  ["/status", "Status"],
-  ["/brand", "Brand"],
+  ["/hook", "Hook"],
+  ["/research", "Research"],
+  ["/hook#pilot", "Pilot"],
+  ["/auction", "The auction (archive)"],
 ] as const;
 
 /** Phones: the site's sections as a contents page, set large, one tap from anywhere. */
@@ -55,8 +52,8 @@ export function MobileMenuSheet() {
               ))}
             </ul>
           </nav>
-          <Link href="/trade/aNVDA" onClick={() => setOpen(false)} className="press mt-auto rounded-[var(--radius-sm)] bg-ink py-4 text-center text-[16px] font-semibold text-bg">
-            {archived ? "Try the demo" : "Start trading"}
+          <Link href="/hook#pilot" onClick={() => setOpen(false)} className="press mt-auto rounded-[var(--radius-sm)] bg-ink py-4 text-center text-[16px] font-semibold text-bg">
+            Run a protected pool
           </Link>
         </Dialog.Popup>
       </Dialog.Portal>

@@ -8,7 +8,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { chromium } from "@playwright/test";
 
 const base = process.env.SHOOT_BASE ?? "http://localhost:3000";
-const routes = ["/", "/markets?demo=1", "/trade/aNVDA?demo=1", "/portfolio?demo=1", "/vaults?demo=1", "/vaults/aNVDA?demo=1", "/keys?demo=1", "/fairness", "/developers", "/status", "/brand", "/legal/terms", "/legal/risk", "/nope"];
+const routes = ["/", "/hook", "/research", "/research/monday-gap-1", "/auction", "/challenge", "/markets?demo=1", "/trade/aNVDA?demo=1", "/portfolio?demo=1", "/vaults?demo=1", "/vaults/aNVDA?demo=1", "/keys?demo=1", "/fairness", "/developers", "/status", "/brand", "/legal/terms", "/legal/risk", "/nope"];
 const b = await chromium.launch();
 const byRule = new Map();
 for (const theme of ["light", "dark"]) {

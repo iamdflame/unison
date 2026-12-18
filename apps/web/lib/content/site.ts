@@ -7,10 +7,11 @@ const BETA = `${facts.beta.from} to ${facts.beta.to}`;
 /** Site-wide identity. Numbers live in facts.ts; words live next to the components that say them. */
 export const site = {
   name: "Unison",
-  tagline: "the market that never closes",
-  description: archived
-    ? `An exchange for tokenized stocks on Monad where every order is sealed before its price exists, so speed can't front-run you. Its mainnet beta ran from ${BETA}; the simulation runs in your browser.`
-    : "Tokenized stocks on Monad, open every night and weekend. Every order in a batch clears at one price, so speed can't front-run you.",
+  tagline: "LP protection for tokenized-stock pools",
+  description:
+    "UnisonHook is a Uniswap v4 hook for tokenized-stock pools: while Chainlink's feed is live, the swap that closes a stale-price gap pays it to the liquidity providers; while it is frozen, the pool stays inside a band. Fork-tested on Monad. Not audited, not deployed.",
+  /** what UnisonHook is today, said wherever the hook appears: the stage as a hallmark, the status as a sentence */
+  hook: { stage: "Fork-tested", status: "Fork-tested on Monad's PoolManager. Not audited. Not deployed." },
   /** What the venue is today, said wherever the site invites someone to trade. One sentence, one source. */
   stage: archived ? "Beta concluded" : "Mainnet beta",
   disclosure: archived
