@@ -129,6 +129,83 @@ describe("every site number is backed by the evidence files", () => {
     expect(facts.hours.regularPerWeek).toBe(6.5 * 5);
   });
 
+  it("UnisonHook: the settings the site states are the fork tests'", () => {
+    const t = repo("contracts/test/fork/UnisonHookFork.t.sol");
+    const h = facts.hook;
+    // pips are hundredths of a basis point: 1e6 = 100%
+    expect(t).toContain(`c.baseFee = ${Math.round(h.baseFeePct * 1e4)};`);
+    expect(t).toContain(`c.allowance = ${Math.round(h.allowancePct * 1e4)};`);
+    expect(t).toContain(`c.maxAge = ${h.frozenAfterMin * 60};`);
+    expect(t).toContain(`c.bandFloorBps = ${Math.round(h.band.floorPct * 100)};`);
+    expect(t).toContain(`c.bandCapBps = ${Math.round(h.band.capPct * 100)};`);
+    expect(t).toContain(`c.bandHorizon = ${h.band.horizonH * 3600};`);
+  });
+
+  it("UnisonHook: what the fork tests measured, as HOOK.md states it", () => {
+    const doc = repo("docs/HOOK.md");
+    const h = facts.hook;
+    const cents = (x: number) => `$${x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    expect(doc).toContain(`| Closing the worst gap: pool $${h.worstGap.pool}, feed $${h.worstGap.feed} | ${cents(h.worstGap.plainUsd)} | ${cents(h.worstGap.hookedUsd)} |`);
+    expect(doc).toContain(`| 23 Nov replay, valued at the print each swap could see | ${cents(h.replay.atSeen.plainUsd)} | ${cents(h.replay.atSeen.hookedUsd)} |`);
+    expect(doc).toContain(`| 23 Nov replay, valued at the next print | ${cents(h.replay.atNext.plainUsd)} | ${cents(h.replay.atNext.hookedUsd)} |`);
+    expect(doc).toContain(`Chainlink's ${h.replay.prints} prints`);
+    expect(doc).toContain(`It took ${h.replay.hookedSwaps} swaps on the hooked pool`);
+    expect(doc).toContain(`within ${h.replay.trackPct}% of the feed`);
+    expect(doc).toContain(`$${n(h.replay.betweenPrintsUsd)} of $${n(Math.round(h.replay.atNext.hookedUsd))}`);
+    expect(doc).toContain(`allowance (${h.allowancePct}% here)`);
+    expect(doc).toContain(`base fee (${h.baseFeePct}%, the real pool's fee)`);
+    expect(doc).toContain(`no print for ${h.frozenAfterMin} minutes`);
+    expect(doc).toContain(`from ${h.band.floorPct}% up to ${h.band.capPct}% after ${h.band.horizonH} hours`);
+    const w = h.weekends;
+    expect(doc).toContain(`${n(w.swapsUnderBand)} swaps came while the band applied`);
+    expect(doc).toContain(
+      `refused ${w.refused} of them (${w.refusedPct}%): ${w.refusedByWeekend[0]} on #1's weekend, none on #2's, ${w.refusedByWeekend[2]} on #3's`,
+    );
+    expect(doc).toContain(`${w.overshootPct.toFixed(2)}% above the frozen print`);
+    expect(doc).toContain(`${w.bandThenPct}% wide`);
+    expect(w.refusedByWeekend[1]).toBe(0);
+    expect(w.refusedByWeekend.reduce<number>((a, b) => a + b, 0)).toBe(w.refused);
+    expect(Math.round((w.refused / w.swapsUnderBand) * 1000) / 10).toBe(w.refusedPct);
+  });
+
+  it("the Monday Gap: each weekend's totals, in its report and in the chart data", () => {
+    const docs = ["docs/evidence/monday-gap.md", "docs/evidence/monday-gap-2.md", "docs/evidence/monday-gap-3.md"];
+    const signed = (x: number) => `${x < 0 ? "−" : "+"}$${n(Math.abs(x))}`;
+    let underBand = 0;
+    for (const g of facts.mondayGap) {
+      const doc = repo(docs[g.n - 1]!);
+      expect(doc, `#${g.n}`).toContain(
+        `| **Friday's close to Monday's open** | **${n(g.swaps)}** | **$${n(g.volumeUsd)}** | **$${n(g.feesUsd)}** | **${signed(g.atNextUsd)}** | **${signed(g.atOpenUsd)}** |`,
+      );
+      expect(doc, `#${g.n}`).toContain(`feed frozen for ${g.frozenH.toFixed(1)} h`);
+      // the chart data comes from the same script and run
+      const data = JSON.parse(repo(`apps/web/lib/content/research/monday-gap-${g.n}.json`));
+      expect(data.beforeOpen, `#${g.n}`).toMatchObject({ swaps: g.swaps, volumeUsd: g.volumeUsd, feesUsd: g.feesUsd, atNextUsd: g.atNextUsd, atOpenUsd: g.atOpenUsd });
+      expect(data.freeze.hours, `#${g.n}`).toBe(g.frozenH);
+      expect(data.window.from.slice(0, 10), `#${g.n}`).toBe(g.from);
+      expect(data.window.to.slice(0, 10), `#${g.n}`).toBe(g.to);
+      expect(data.band.refused, `#${g.n}`).toBe(facts.hook.weekends.refusedByWeekend[g.n - 1]);
+      underBand += data.band.swapsUnderBand;
+    }
+    expect(underBand).toBe(facts.hook.weekends.swapsUnderBand);
+    const third = JSON.parse(repo("apps/web/lib/content/research/monday-gap-3.json"));
+    expect(third.band.furthest.lag * 100).toBeCloseTo(facts.hook.weekends.overshootPct, 2);
+    expect(third.band.furthest.band * 100).toBeCloseTo(facts.hook.weekends.bandThenPct, 2);
+
+    // #1's jump, as its report states it and its data holds it
+    const j = facts.mondayGap[0]!.jump!;
+    const one = repo(docs[0]!);
+    expect(one).toContain(`by as much as ${Math.abs(j.lagPct)}% ($${j.pool} against $${j.feed}`);
+    expect(one).toContain(`Those ${j.swaps} swaps cost the liquidity providers $${n(-j.atNextUsd)} at the next print`);
+    expect(one).toContain(`$${n(-j.visibleUsd)} of it`);
+    expect(one).toContain(`(+${j.movePct}%)`);
+    const data = JSON.parse(repo("apps/web/lib/content/research/monday-gap-1.json"));
+    expect(data.jump).toMatchObject({ minutes: j.minutes, swaps: j.swaps, atNextUsd: j.atNextUsd, atLatestUsd: j.visibleUsd, worstPool: j.pool, worstFeed: j.feed });
+    expect(data.jump.worstLag * 100).toBeCloseTo(j.lagPct, 2);
+    // the jump's 11 minutes are drawn in full
+    expect(data.zoom.feed.length).toBeGreaterThan(30);
+  });
+
   it("the night cadence is the contract's", () => {
     // UnisonExchange's default discovery cadence, and every market the site lists uses it
     expect(repo("contracts/src/core/UnisonExchange.sol")).toMatch(new RegExp(`g\\.discCadence = ${facts.discoveryBlocks};`));

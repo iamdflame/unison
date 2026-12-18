@@ -60,6 +60,12 @@ The replay covers Chainlink's 34 prints from 08:49:48 to 09:10:19 ET, as they we
 - A feed with no answer stops the pool.
 - The hook's reading of the real Chainlink feed matches the real pool's units.
 
+**Rule 2 against three real weekends.** The research script holds the band, with these settings, against the real pool's path, swap by swap ([the Monday Gap #3](evidence/monday-gap-3.md)).
+- Across the three weekends from 20 November to 7 December, 59,314 swaps came while the band applied.
+- It would have refused 190 of them (0.3%): 48 on #1's weekend, none on #2's, 142 on #3's.
+- The furthest overshoot: the pool 7.50% above the frozen print on Sunday 6 December, when the band was 6.88% wide.
+- So the weekend market keeps trading, just not arbitrarily far from the last price. This counts refusals on the path that happened; it doesn't model the path the hook would cause.
+
 ## Limits
 
 - **Between prints.** The feed prints about every 30 seconds in a fast market. In a steady climb, an arbitrageur who expects the next print still earns the move between prints. That's most of what the replay leaves: $1,430 of $1,482. A rule that reads the latest print can't see it.

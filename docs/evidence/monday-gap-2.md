@@ -39,6 +39,8 @@ node apps/web/scripts/research/monday-gap.mjs --from 2026-11-27T18:00:00Z --to 2
 
 The cost is rare and concentrated in fast moves, so it takes many weekends to see. That's why the series runs every week.
 
+**The next weekend:** [the Monday Gap #3](monday-gap-3.md), the busiest frozen weekend so far.
+
 ## Limits
 
 - One pool.

@@ -19,8 +19,11 @@
  * longest silence), and "the jump" is the run of swaps that left the pool more than 1% away from the feed's latest
  * print, through the swap that brought it back.
  *
- * Read-only: it sends nothing. --out saves every swap and round; --in re-analyses a saved run without the chain;
- * --card writes the small summary the video card draws (video/src/data/monday-gap-nvda.json).
+ * Read-only: it sends nothing. --out saves every swap and round; --in re-analyses a saved run without the chain (in
+ * the run's own window unless --from, --to or --open say otherwise); --card writes the small summary the video card
+ * draws (video/src/data/monday-gap-nvda.json); --web writes what the website draws for one report
+ * (apps/web/lib/content/research/monday-gap-<n>.json): the whole window in 5-minute steps, the jump in full, the
+ * phases and the lags.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { createPublicClient, erc20Abi, fallback, http, parseAbi, parseAbiItem } from "viem";
@@ -31,12 +34,13 @@ const opt = (k, d) => {
   return i >= 0 ? args[i + 1] : d;
 };
 const RPC = opt("--rpc", process.env.RPC_URL ?? "https://rpc.monad.xyz");
-const FROM = Date.parse(opt("--from", "2026-11-20T21:00:00Z")) / 1000; // Fri 16:00 ET, the close
-const TO = Date.parse(opt("--to", "2026-11-23T18:00:00Z")) / 1000; // Mon 13:00 ET
-const OPEN = Date.parse(opt("--open", "2026-11-23T14:30:00Z")) / 1000; // Mon 09:30 ET, the regular open
+let FROM = Date.parse(opt("--from", "2026-11-20T21:00:00Z")) / 1000; // Fri 16:00 ET, the close
+let TO = Date.parse(opt("--to", "2026-11-23T18:00:00Z")) / 1000; // Mon 13:00 ET
+let OPEN = Date.parse(opt("--open", "2026-11-23T14:30:00Z")) / 1000; // Mon 09:30 ET, the regular open
 const OUT = opt("--out", null);
 const IN = opt("--in", null);
 const CARD = opt("--card", null);
+const WEB = opt("--web", null);
 const LAG = 0.01; // "behind the feed" means more than 1% away from its latest print
 
 // From Backed's public API and GeckoTerminal (read 26 Nov 2026)
@@ -221,6 +225,7 @@ function analyse(run) {
     s.atNext = next < rounds.length ? s.lpUsdc + s.lpNvda * rounds[next].price : null;
     s.atOpen = s.lpUsdc + s.lpNvda * openRef.price;
     s.feedPrice = last >= 0 ? rounds[last].price : null;
+    s.printLanded = last >= 0 ? rounds[last].landedAt : null;
     s.lag = s.feedPrice ? s.poolPrice / s.feedPrice - 1 : null;
     // valued at the latest print the swap could see: the part of the loss a rule reading the live feed can charge for
     s.atLatest = s.feedPrice ? s.lpUsdc + s.lpNvda * s.feedPrice : null;
@@ -270,6 +275,65 @@ function analyse(run) {
     ["after the open", OPEN, TO, (s) => s.t >= OPEN],
   ];
   const phases = cut.map(([name, a, b, keep]) => ({ name, from: iso(a), to: iso(b), ...sum(swaps.filter(keep)) }));
+
+  // how far the pool sat from the feed: from its latest print while it printed (Friday after the close; Sunday's
+  // reopen to the open), and from the frozen print while it was frozen. "Runs" counts separate stretches past 1%.
+  const lagOf = (rows) => {
+    if (!rows.length) return null;
+    const far = rows.reduce((w, s) => (Math.abs(s.lag) > Math.abs(w.lag) ? s : w));
+    const over = rows.filter((s) => Math.abs(s.lag) > LAG);
+    let runs = 0;
+    let inside = false;
+    for (const s of rows) {
+      const o = Math.abs(s.lag) > LAG;
+      if (o && !inside) runs++;
+      inside = o;
+    }
+    return {
+      swaps: rows.length,
+      furthest: far.lag,
+      furthestAt: iso(far.t),
+      pool: far.poolPrice,
+      feed: far.feedPrice,
+      pastLag: over.length,
+      runs,
+      firstPast: over.length ? iso(over[0].t) : null,
+      lastPast: over.length ? iso(over.at(-1).t) : null,
+    };
+  };
+  const seen = swaps.filter((s) => s.lag !== null);
+  const lags = {
+    afterClose: lagOf(seen.filter((s) => s.t >= FROM && s.t < freeze.last.observedAt)),
+    frozen: lagOf(seen.filter((s) => s.t >= freeze.last.observedAt && s.t < freeze.first.observedAt)),
+    reopened: lagOf(seen.filter((s) => s.t >= freeze.first.observedAt && s.t < OPEN)),
+  };
+
+  // UnisonHook's rule 2 held against the pool's own path, swap by swap. Once the last print is older than maxAge, no
+  // swap may leave the pool outside cap·√(min(age, horizon)/horizon) of it (at least the floor), unless it moves the
+  // pool back toward it. NVDA's settings as the fork tests set them (contracts/test/fork/UnisonHookFork.t.sol). This
+  // counts what the rule would have refused on the path that happened; it doesn't model the path the hook would cause.
+  const BAND = { maxAge: 3900, floorBps: 100, capBps: 726, horizon: 172_800 };
+  const bandAt = (age) => Math.max(BAND.floorBps, BAND.capBps * Math.sqrt(Math.min(age, BAND.horizon) / BAND.horizon)) / 1e4;
+  let prev = null;
+  const held = [];
+  for (const s of seen) {
+    const age = s.t - s.printLanded;
+    if (age > BAND.maxAge) {
+      const w = bandAt(age);
+      const before = prev && prev.feedPrice === s.feedPrice ? Math.abs(prev.lag) : 0;
+      held.push({ s, w, refused: Math.abs(s.lag) > w && Math.abs(s.lag) > before });
+    }
+    prev = s;
+  }
+  const refused = held.filter((h) => h.refused);
+  const most = refused.reduce((m, h) => (!m || Math.abs(h.s.lag) - h.w > Math.abs(m.s.lag) - m.w ? h : m), null);
+  const band = {
+    settings: BAND,
+    swapsUnderBand: held.length,
+    refused: refused.length,
+    refusedVolumeUsd: refused.reduce((x, h) => x + Math.abs(h.s.lpUsdc), 0),
+    furthest: most && { at: iso(most.s.t), lag: most.s.lag, band: most.w, beyond: Math.abs(most.s.lag) - most.w, ageHours: (most.s.t - most.s.printLanded) / 3600 },
+  };
   const worst = jump ? jump.run.reduce((w, s) => (Math.abs(s.lag) > Math.abs(w.lag) ? s : w)) : null;
   const before = swaps.filter((s) => s.t < OPEN);
   const lastBeforeReopen = [...swaps].reverse().find((s) => s.t < freeze.first.observedAt);
@@ -298,11 +362,19 @@ function analyse(run) {
     },
     beforeOpen: sum(before),
     phases,
+    lags,
+    band,
     fees,
   };
 }
 
 const run = IN ? JSON.parse(readFileSync(IN, "utf8")) : await measure();
+if (IN) {
+  // a saved run carries its own window: re-analyse it there unless a flag says otherwise
+  if (!args.includes("--from")) FROM = Date.parse(run.window.from) / 1000;
+  if (!args.includes("--to")) TO = Date.parse(run.window.to) / 1000;
+  if (!args.includes("--open")) OPEN = Date.parse(run.window.open) / 1000;
+}
 const a = analyse(run);
 if (OUT && !IN) writeFileSync(OUT, JSON.stringify({ ...run, analysis: a }, null, 2));
 
@@ -320,6 +392,98 @@ if (a.jump) {
   console.log(`worst: pool $${j.worstPool.toFixed(2)} vs feed $${j.worstFeed.toFixed(2)} (${(j.worstLag * 100).toFixed(2)}%) at ${j.worstAt}`);
 }
 if (a.fees.assumed) console.log(`fees: ${a.fees.assumed} swaps had no fee field in the saved run; counted at --fee ${opt("--fee", 100)} (0.01%)`);
+const feePips = {};
+for (const s of run.swaps) feePips[s.fee ?? "none"] = (feePips[s.fee ?? "none"] ?? 0) + 1;
+console.log(`fee field: ${Object.entries(feePips).map(([k, v]) => `${v} swaps at ${k}`).join(", ")}`);
+console.log("\nhow far the pool sat from the feed (latest print while it printed; the frozen print while frozen):");
+for (const [name, x] of Object.entries(a.lags)) {
+  if (!x) continue;
+  const past = x.pastLag ? `${x.pastLag} swaps past 1% in ${x.runs} run${x.runs === 1 ? "" : "s"}, ${x.firstPast} to ${x.lastPast}` : "never past 1%";
+  console.log(`  ${name.padEnd(11)} ${String(x.swaps).padStart(6)} swaps; furthest ${(x.furthest * 100).toFixed(2)}% at ${x.furthestAt} (pool $${x.pool.toFixed(2)}, feed $${x.feed.toFixed(2)}); ${past}`);
+}
+{
+  const b = a.band;
+  const f = b.furthest;
+  console.log(
+    `\nthe hook's frozen band against this path: ${b.swapsUnderBand} swaps while the print was over ${b.settings.maxAge} s old; it would have refused ${b.refused} ($${Math.round(b.refusedVolumeUsd).toLocaleString("en-US")})` +
+      (f ? `; furthest past it ${(f.beyond * 100).toFixed(2)} points at ${f.at} (pool ${(f.lag * 100).toFixed(2)}% from the print, band ${(f.band * 100).toFixed(2)}% at ${f.ageHours.toFixed(1)} h)` : ""),
+  );
+}
+
+if (WEB) {
+  // what the website draws for one report: the window in 5-minute steps (the pool's last, lowest and highest price in
+  // each, the feed's last print in each), the jump in full like the card, and the tables, rounded for the page
+  const STEP = 300;
+  const r2 = (x) => Math.round(x * 100) / 100;
+  const pool = new Map();
+  for (const s of run.swaps) {
+    const k = Math.floor(s.t / STEP) * STEP;
+    const b = pool.get(k);
+    if (!b) pool.set(k, [k, s.poolPrice, s.poolPrice, s.poolPrice]);
+    else {
+      b[1] = s.poolPrice;
+      b[2] = Math.min(b[2], s.poolPrice);
+      b[3] = Math.max(b[3], s.poolPrice);
+    }
+  }
+  const feed = new Map();
+  for (const r of run.chainlinkRounds) if (r.observedAt >= FROM - 3600 && r.observedAt <= TO) feed.set(Math.floor(r.observedAt / STEP), [r.observedAt, r2(r.price)]);
+  const money = (p) => ({
+    swaps: p.swaps,
+    volumeUsd: Math.round(p.volumeUsd),
+    feesUsd: Math.round(p.feesUsd),
+    atLatestUsd: Math.round(p.atLatestUsd),
+    atNextUsd: Math.round(p.atNextUsd),
+    atOpenUsd: Math.round(p.atOpenUsd),
+    lpNetShares: r2(p.lpNetShares),
+  });
+  const j = a.jump;
+  let zoom = null;
+  if (j) {
+    const c0 = Date.parse(j.from) / 1000 - 6 * 60;
+    const c1 = Date.parse(j.to) / 1000 + 8 * 60;
+    const zp = new Map();
+    for (const s of run.swaps) if (s.t >= c0 && s.t <= c1) zp.set(Math.floor(s.t / 10), [s.t, r2(s.poolPrice)]);
+    zoom = {
+      from: c0,
+      to: c1,
+      feed: run.chainlinkRounds.filter((r) => r.observedAt >= c0 - 120 && r.observedAt <= c1).map((r) => [r.observedAt, r2(r.price)]),
+      pool: [...zp.values()],
+    };
+  }
+  const lag = (x) => x && { ...x, furthest: Math.round(x.furthest * 1e4) / 1e4, pool: r2(x.pool), feed: r2(x.feed) };
+  writeFileSync(
+    WEB,
+    JSON.stringify({
+      source: "apps/web/scripts/research/monday-gap.mjs",
+      pool: run.pool,
+      window: { from: iso(FROM), to: iso(TO), open: iso(OPEN), blocks: run.window.blocks },
+      swaps: run.swaps.length,
+      signCheck: run.signCheck,
+      feePips,
+      reference: { ...a.reference, price: r2(a.reference.price) },
+      freeze: { ...a.freeze, hours: Math.round(a.freeze.hours * 10) / 10, feedFroze: r2(a.freeze.feedFroze), feedReopened: r2(a.freeze.feedReopened), poolBeforeReopen: a.freeze.poolBeforeReopen && r2(a.freeze.poolBeforeReopen) },
+      jump: j && { ...j, minutes: Math.round(j.minutes * 10) / 10, atNextUsd: Math.round(j.atNextUsd), atLatestUsd: Math.round(j.atLatestUsd), worstLag: Math.round(j.worstLag * 1e4) / 1e4, worstPool: r2(j.worstPool), worstFeed: r2(j.worstFeed) },
+      beforeOpen: money(a.beforeOpen),
+      phases: a.phases.map((p) => ({ name: p.name, from: p.from, to: p.to, ...money(p) })),
+      lags: { afterClose: lag(a.lags.afterClose), frozen: lag(a.lags.frozen), reopened: lag(a.lags.reopened) },
+      band: {
+        ...a.band,
+        refusedVolumeUsd: Math.round(a.band.refusedVolumeUsd),
+        furthest: a.band.furthest && {
+          ...a.band.furthest,
+          lag: Math.round(a.band.furthest.lag * 1e4) / 1e4,
+          band: Math.round(a.band.furthest.band * 1e4) / 1e4,
+          beyond: Math.round(a.band.furthest.beyond * 1e4) / 1e4,
+          ageHours: Math.round(a.band.furthest.ageHours * 10) / 10,
+        },
+      },
+      series: { step: STEP, pool: [...pool.values()].map(([t, l, lo, hi]) => [t, r2(l), r2(lo), r2(hi)]), feed: [...feed.values()] },
+      zoom,
+    }),
+  );
+  console.log(`web data → ${WEB}`);
+}
 
 if (CARD) {
   // what the card draws: the feed's prints and the pool's price (last swap in each 10 s) around the jump
