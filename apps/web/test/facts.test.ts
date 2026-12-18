@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { facts } from "../lib/content/facts.ts";
 import { MARKETS } from "../lib/content/markets.ts";
+import { gapRun } from "../lib/content/research/index.ts";
+import { away, count, dollars, etTime, phaseRows, signedDollars } from "../lib/content/research/display.ts";
 
 const repo = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8");
 const n = (x: number) => x.toLocaleString("en-US");
@@ -149,6 +151,8 @@ describe("every site number is backed by the evidence files", () => {
     expect(doc).toContain(`| 23 Nov replay, valued at the print each swap could see | ${cents(h.replay.atSeen.plainUsd)} | ${cents(h.replay.atSeen.hookedUsd)} |`);
     expect(doc).toContain(`| 23 Nov replay, valued at the next print | ${cents(h.replay.atNext.plainUsd)} | ${cents(h.replay.atNext.hookedUsd)} |`);
     expect(doc).toContain(`Chainlink's ${h.replay.prints} prints`);
+    expect(doc).toContain(`Chainlink's ${h.replay.prints} prints from ${h.replay.fromEt} to ${h.replay.toEt} ET`);
+    expect(doc).toContain(`liquidity on 23 November: ${h.fork.liquidity}, unchanged through all ${h.fork.realSwaps} swaps`);
     expect(doc).toContain(`It took ${h.replay.hookedSwaps} swaps on the hooked pool`);
     expect(doc).toContain(`within ${h.replay.trackPct}% of the feed`);
     expect(doc).toContain(`$${n(h.replay.betweenPrintsUsd)} of $${n(Math.round(h.replay.atNext.hookedUsd))}`);
@@ -204,6 +208,25 @@ describe("every site number is backed by the evidence files", () => {
     expect(data.jump.worstLag * 100).toBeCloseTo(j.lagPct, 2);
     // the jump's 11 minutes are drawn in full
     expect(data.zoom.feed.length).toBeGreaterThan(30);
+  });
+
+  it("the Monday Gap pages: each report's phase table, row for row as its doc prints it", () => {
+    const docs = ["docs/evidence/monday-gap.md", "docs/evidence/monday-gap-2.md", "docs/evidence/monday-gap-3.md"];
+    for (const g of facts.mondayGap) {
+      const doc = repo(docs[g.n - 1]!);
+      const run = gapRun(g.n)!;
+      const rows = phaseRows(run, !!g.jump);
+      expect(rows.length, `#${g.n}`).toBe(g.jump ? 5 : 3);
+      for (const r of rows) {
+        const p = r.phase;
+        expect(doc, `#${g.n} ${r.when}`).toContain(
+          `| ${r.when}, ${r.what} | ${count(p.swaps)} | ${dollars(p.volumeUsd)} | ${dollars(p.feesUsd)} | ${signedDollars(p.atNextUsd)} | ${signedDollars(p.atOpenUsd)} |`,
+        );
+      }
+      // what the report page says of the freeze
+      expect(doc, `#${g.n}`).toContain(`froze at $${run.freeze.feedFroze.toFixed(2)} on Friday at ${etTime(run.freeze.from)} ET`);
+      expect(doc, `#${g.n}`).toContain(`was $${run.freeze.poolBeforeReopen!.toFixed(2)}, ${away(run.freeze.poolBeforeReopen!, run.freeze.feedReopened)} away`);
+    }
   });
 
   it("the night cadence is the contract's", () => {

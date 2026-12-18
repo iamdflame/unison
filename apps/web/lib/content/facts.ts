@@ -120,9 +120,13 @@ export const facts = {
     band: { floorPct: 1, capPct: 7.26, horizonH: 48 },
     /** the worst moment of 23 Nov, closed by one arbitrageur on each pool: what it took from the LPs */
     worstGap: { pool: 147.73, feed: 160.32, plainUsd: 1_334.03, hookedUsd: 16.61 },
+    /** both test pools get the real pool's in-range liquidity on 23 Nov, unchanged through the real swaps of 08:50 to 09:10 ET */
+    fork: { liquidity: "63,148,259,920,903,344", realSwaps: 673 },
     /** Chainlink's 34 prints from 08:49:48 to 09:10:19 ET on 23 Nov, replayed on both pools */
     replay: {
       prints: 34,
+      fromEt: "08:49:48",
+      toEt: "09:10:19",
       hookedSwaps: 288,
       /** valued at the print each swap could see: the part a rule reading the latest print charges for */
       atSeen: { plainUsd: 1_173.21, hookedUsd: 52.41 },
