@@ -13,7 +13,7 @@ import { site } from "@/lib/content/site";
 
 /**
  * One Monday Gap report: a weekend of the wNVDAx/USDC pool on Monad, Friday's close to Monday's open, drawn from
- * lib/content/research/monday-gap-<n>.json. Every number on the page is computed from that file or facts.mondayGap;
+ * lib/content/research/monday-gap-<n>.json. Every number on the page is computed from that file or hookFacts.mondayGap;
  * the sentences are docs/evidence/monday-gap*.md's, the files test/facts.test.ts holds them to.
  */
 export const dynamicParams = false;

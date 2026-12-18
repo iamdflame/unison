@@ -4,14 +4,14 @@ import type { ReactNode } from "react";
 import { Code } from "@/components/code/Code";
 import { BandChart } from "@/components/research/BandChart";
 import { Hallmark } from "@/components/ui/Hallmark";
-import { facts } from "@/lib/content/facts";
+import { hookFacts } from "@/lib/content/hookFacts";
 import { GAP_RUNS, gapRun } from "@/lib/content/research";
 import { dollars, pct, price, spell } from "@/lib/content/research/display";
 import { site } from "@/lib/content/site";
 
 /**
  * UnisonHook's page: what docs/HOOK.md says, on the site. The two rules, who decides what, what the fork tests
- * measured, the limits and how to run it. Every number is facts.hook's (test/facts.test.ts holds it to HOOK.md) or
+ * measured, the limits and how to run it. Every number is hookFacts.hook's (test/facts.test.ts holds it to HOOK.md) or
  * computed from it; the band chart draws the published Monday Gap weekends.
  */
 export const metadata: Metadata = {
@@ -51,8 +51,8 @@ function Chapter({ id, title, lede, children }: { id: string; title: string; led
 const List = ({ children }: { children: ReactNode }) => <ul className="space-y-3 leading-relaxed text-ink-2 [&>li]:relative [&>li]:pl-5 [&>li]:before:absolute [&>li]:before:top-[0.7em] [&>li]:before:left-0 [&>li]:before:h-px [&>li]:before:w-2.5 [&>li]:before:bg-ink-3">{children}</ul>;
 
 export default function HookPage() {
-  const h = facts.hook;
-  const jump = facts.mondayGap[0].jump!;
+  const h = hookFacts.hook;
+  const jump = hookFacts.mondayGap[0].jump!;
   const w = h.weekends;
   // rule 1 at the worst moment of 23 Nov: the fee that leaves whoever closes the gap only the allowance
   const ratio = h.worstGap.feed / h.worstGap.pool;

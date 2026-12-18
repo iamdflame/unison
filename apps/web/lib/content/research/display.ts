@@ -98,7 +98,7 @@ const sum = (ps: Phase[]): Omit<Phase, "name" | "from" | "to"> => ({
 /**
  * The rows a report's table shows, Friday's close to Monday's open, as docs/evidence/monday-gap*.md print them. The
  * script always splits Sunday night around its largest run of swaps more than 1% off the feed; a weekend whose run
- * isn't a jump (`jumped` false, as facts.mondayGap says) shows that stretch as one row, the way its report does.
+ * isn't a jump (`jumped` false, as hookFacts.mondayGap says) shows that stretch as one row, the way its report does.
  */
 export function phaseRows(run: GapRun, jumped: boolean): PhaseRow[] {
   const before = run.phases.filter((p) => p.name !== "after the open");

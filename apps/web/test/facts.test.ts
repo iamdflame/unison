@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { facts } from "../lib/content/facts.ts";
+import { hookFacts } from "../lib/content/hookFacts.ts";
 import { MARKETS } from "../lib/content/markets.ts";
 import { gapRun } from "../lib/content/research/index.ts";
 import { away, count, dollars, etTime, phaseRows, signedDollars } from "../lib/content/research/display.ts";
@@ -133,7 +134,7 @@ describe("every site number is backed by the evidence files", () => {
 
   it("UnisonHook: the settings the site states are the fork tests'", () => {
     const t = repo("contracts/test/fork/UnisonHookFork.t.sol");
-    const h = facts.hook;
+    const h = hookFacts.hook;
     // pips are hundredths of a basis point: 1e6 = 100%
     expect(t).toContain(`c.baseFee = ${Math.round(h.baseFeePct * 1e4)};`);
     expect(t).toContain(`c.allowance = ${Math.round(h.allowancePct * 1e4)};`);
@@ -145,7 +146,7 @@ describe("every site number is backed by the evidence files", () => {
 
   it("UnisonHook: what the fork tests measured, as HOOK.md states it", () => {
     const doc = repo("docs/HOOK.md");
-    const h = facts.hook;
+    const h = hookFacts.hook;
     const cents = (x: number) => `$${x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     expect(doc).toContain(`| Closing the worst gap: pool $${h.worstGap.pool}, feed $${h.worstGap.feed} | ${cents(h.worstGap.plainUsd)} | ${cents(h.worstGap.hookedUsd)} |`);
     expect(doc).toContain(`| 23 Nov replay, valued at the print each swap could see | ${cents(h.replay.atSeen.plainUsd)} | ${cents(h.replay.atSeen.hookedUsd)} |`);
@@ -176,7 +177,7 @@ describe("every site number is backed by the evidence files", () => {
     const docs = ["docs/evidence/monday-gap.md", "docs/evidence/monday-gap-2.md", "docs/evidence/monday-gap-3.md"];
     const signed = (x: number) => `${x < 0 ? "−" : "+"}$${n(Math.abs(x))}`;
     let underBand = 0;
-    for (const g of facts.mondayGap) {
+    for (const g of hookFacts.mondayGap) {
       const doc = repo(docs[g.n - 1]!);
       expect(doc, `#${g.n}`).toContain(
         `| **Friday's close to Monday's open** | **${n(g.swaps)}** | **$${n(g.volumeUsd)}** | **$${n(g.feesUsd)}** | **${signed(g.atNextUsd)}** | **${signed(g.atOpenUsd)}** |`,
@@ -188,16 +189,16 @@ describe("every site number is backed by the evidence files", () => {
       expect(data.freeze.hours, `#${g.n}`).toBe(g.frozenH);
       expect(data.window.from.slice(0, 10), `#${g.n}`).toBe(g.from);
       expect(data.window.to.slice(0, 10), `#${g.n}`).toBe(g.to);
-      expect(data.band.refused, `#${g.n}`).toBe(facts.hook.weekends.refusedByWeekend[g.n - 1]);
+      expect(data.band.refused, `#${g.n}`).toBe(hookFacts.hook.weekends.refusedByWeekend[g.n - 1]);
       underBand += data.band.swapsUnderBand;
     }
-    expect(underBand).toBe(facts.hook.weekends.swapsUnderBand);
+    expect(underBand).toBe(hookFacts.hook.weekends.swapsUnderBand);
     const third = JSON.parse(repo("apps/web/lib/content/research/monday-gap-3.json"));
-    expect(third.band.furthest.lag * 100).toBeCloseTo(facts.hook.weekends.overshootPct, 2);
-    expect(third.band.furthest.band * 100).toBeCloseTo(facts.hook.weekends.bandThenPct, 2);
+    expect(third.band.furthest.lag * 100).toBeCloseTo(hookFacts.hook.weekends.overshootPct, 2);
+    expect(third.band.furthest.band * 100).toBeCloseTo(hookFacts.hook.weekends.bandThenPct, 2);
 
     // #1's jump, as its report states it and its data holds it
-    const j = facts.mondayGap[0]!.jump!;
+    const j = hookFacts.mondayGap[0]!.jump!;
     const one = repo(docs[0]!);
     expect(one).toContain(`by as much as ${Math.abs(j.lagPct)}% ($${j.pool} against $${j.feed}`);
     expect(one).toContain(`Those ${j.swaps} swaps cost the liquidity providers $${n(-j.atNextUsd)} at the next print`);
@@ -212,7 +213,7 @@ describe("every site number is backed by the evidence files", () => {
 
   it("the Monday Gap pages: each report's phase table, row for row as its doc prints it", () => {
     const docs = ["docs/evidence/monday-gap.md", "docs/evidence/monday-gap-2.md", "docs/evidence/monday-gap-3.md"];
-    for (const g of facts.mondayGap) {
+    for (const g of hookFacts.mondayGap) {
       const doc = repo(docs[g.n - 1]!);
       const run = gapRun(g.n)!;
       const rows = phaseRows(run, !!g.jump);

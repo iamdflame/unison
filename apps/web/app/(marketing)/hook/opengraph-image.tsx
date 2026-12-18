@@ -1,7 +1,7 @@
-import { facts } from "@/lib/content/facts";
+import { hookFacts } from "@/lib/content/hookFacts";
 import { ogCard, OG_SIZE } from "@/lib/og/card";
 
-const h = facts.hook;
+const h = hookFacts.hook;
 const cents = (x: number) => `$${x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** /hook's card: the fork test's headline result, plain pool against hooked pool. */

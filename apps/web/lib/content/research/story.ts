@@ -2,7 +2,7 @@
  * Each Monday Gap weekend's one fact, as its report and the series index say it. Reads the published runs, so it is
  * for server components only (the series stay out of client bundles).
  */
-import { facts } from "../facts";
+import { hookFacts } from "../hookFacts";
 import { GAP_RUNS, gapRun, type GapRun } from "./index";
 import { dollars, signedDollars, spell } from "./display";
 
@@ -10,7 +10,7 @@ export const GAP_NUMBERS = Object.keys(GAP_RUNS)
   .map(Number)
   .sort((a, b) => a - b);
 
-export type GapRow = (typeof facts.mondayGap)[number];
+export type GapRow = (typeof hookFacts.mondayGap)[number];
 
 export interface GapReport {
   n: number;
@@ -20,7 +20,7 @@ export interface GapReport {
 
 export function gapReport(n: number): GapReport | null {
   const run = gapRun(n);
-  const row = facts.mondayGap.find((r) => r.n === n);
+  const row = hookFacts.mondayGap.find((r) => r.n === n);
   return run && row ? { n, run, row } : null;
 }
 
