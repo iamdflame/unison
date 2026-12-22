@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@remotion/cli": "4.0.533",
+    "@remotion/cli": "4.0.551",
     "@remotion/media-utils": "4.0.533",
     "@remotion/transitions": "4.0.533",
     "@types/qrcode": "^1.5.6",
